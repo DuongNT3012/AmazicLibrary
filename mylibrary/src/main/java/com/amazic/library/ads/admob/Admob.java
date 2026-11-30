@@ -1282,18 +1282,26 @@ public class Admob {
 
         Log.d(TAG, "AdsSplash Inter preload: number ad preloading = " + AsyncSplash.Companion.getInstance().getNumberPreloadingSplash());
 
-        PreloadConfiguration configuration = new PreloadConfiguration.Builder(listIdInterTemp.get(0)).setBufferSize(AsyncSplash.Companion.getInstance().getNumberPreloadingSplash()).build();
+        final String preloadId = listIdInterTemp.get(0);
+        //true when this id is done (shown or moved to next id) => ignore its later callbacks, avoid showing 2 inter splash
+        final boolean[] isPreloadHandled = {false};
+
+        PreloadConfiguration configuration = new PreloadConfiguration.Builder(preloadId).setBufferSize(AsyncSplash.Companion.getInstance().getNumberPreloadingSplash()).build();
 
         PreloadCallbackV2 callback = new PreloadCallbackV2() {
             @Override
             public void onAdFailedToPreload(@NonNull String s, @NonNull AdError adError) {
                 super.onAdFailedToPreload(s, adError);
+                if (isPreloadHandled[0]) return;
                 Log.d(TAG, "AdsSplash Inter preload: Preload ad " + s + " failed to load with error: " + adError.getMessage());
                 Bundle bundle = new Bundle();
                 bundle.putString("failed_message", "load_" + adError.getMessage());
                 EventTrackingHelper.logEventWithMultipleParams(activity, "splash_delay_failed", bundle);
                 interCallback.onAdFailedToLoad();
                 if (listIdInterTemp.size() > 1) {
+                    isPreloadHandled[0] = true;
+                    //stop auto retry of failed id before loading next id
+                    InterstitialAdPreloader.destroy(preloadId);
                     listIdInterTemp.remove(0);
                     loadAndShowInterAdPreloadingSplashDelay(activity, listIdInterTemp, interCallback, adsKeyNative, remoteKeyNative);
                 }
@@ -1302,19 +1310,21 @@ public class Admob {
             @Override
             public void onAdPreloaded(@NonNull String s, @Nullable ResponseInfo responseInfo) {
                 super.onAdPreloaded(s, responseInfo);
+                if (isPreloadHandled[0]) return;
+                isPreloadHandled[0] = true;
                 Log.i(TAG, "AdsSplash Inter preload: Ad loaded inter splash.");
                 EventTrackingHelper.logEvent(activity, "splash_delay_true");
                 isAdLoadAdsSplashFinished = true;
                 Log.d(TAG, "AdsSplash Inter preload: Preload ad for " + s + " is available.");
                 interCallback.onAdLoaded(null);
 
-                Log.d(TAG, "onAdPreloaded have ad data: " + InterstitialAdPreloader.isAdAvailable(listIdInter.get(0)));
+                Log.d(TAG, "onAdPreloaded have ad data: " + InterstitialAdPreloader.isAdAvailable(preloadId));
                 //get data ad inter
-                mInterstitialAdSplash = InterstitialAdPreloader.pollAd(listIdInter.get(0));
+                mInterstitialAdSplash = InterstitialAdPreloader.pollAd(preloadId);
                 Log.d(TAG, "onAdPreloaded done: ad = " + mInterstitialAdSplash);
 
                 //destroy preload ads
-                InterstitialAdPreloader.destroy(listIdInter.get(0));
+                InterstitialAdPreloader.destroy(preloadId);
                 /// show ads
                 checkConditionAdPreloadingSplash(activity, listIdInterTemp, interCallback, isConfigShowNativeAfterInter, isEmptyListNativeAfterInter, adsKeyNative);
                 removeHandlerSplashAds();
@@ -1328,7 +1338,7 @@ public class Admob {
             }
         };
 
-        InterstitialAdPreloader.start(listIdInterTemp.get(0), configuration, callback);
+        InterstitialAdPreloader.start(preloadId, configuration, callback);
     }
 
     private void checkConditionAdPreloadingSplash(AppCompatActivity activity, List<String> listIdInter, InterCallback interCallback, boolean isConfigShowNativeAfterInter, boolean isEmptyListNativeAfterInter, String adsKeyNative) {

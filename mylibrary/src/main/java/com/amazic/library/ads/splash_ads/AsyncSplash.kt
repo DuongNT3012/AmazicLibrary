@@ -169,6 +169,7 @@ class AsyncSplash {
         }
         mainJob = lifecycleCoroutineScope.launch {
             runAsyncInitAndShowAds(mActivity!!) {
+                Log.d(TAG, "handleAsync: ")
                 initWelcomeBack(mActivity)
                 loadBannerSplash(
                     mActivity,
@@ -445,6 +446,7 @@ class AsyncSplash {
 
     // region Welcome-back / app-open resume ads
     private fun initWelcomeBack(activity: AppCompatActivity?) {
+        Log.d(TAG, "initWelcomeBack: ${config.initWelcomeBack}")
         when (config.initWelcomeBack) {
             AdmobAdsConfig.WELCOME_BACK_NORMAL -> initWelcomeBackWith(
                 activity, logTag = "normal",

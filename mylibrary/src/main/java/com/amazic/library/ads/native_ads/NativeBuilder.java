@@ -59,8 +59,8 @@ public class NativeBuilder {
         if (_nativeAdView instanceof NativeAdView) {
             nativeAdViewMain = (NativeAdView) LayoutInflater.from(context).inflate(idLayoutNative, null);
         } else {
-            layoutNativeAdmob = com.amazic.mylibrary.R.layout.ads_native_large;
-            nativeAdViewMain = (NativeAdView) LayoutInflater.from(context).inflate(com.amazic.mylibrary.R.layout.ads_native_large, null);
+            layoutNativeAdmob = R.layout.ads_native_large;
+            nativeAdViewMain = (NativeAdView) LayoutInflater.from(context).inflate(R.layout.ads_native_large, null);
         }
         //layout native meta
         if (_nativeMetaAdView instanceof NativeAdView) {

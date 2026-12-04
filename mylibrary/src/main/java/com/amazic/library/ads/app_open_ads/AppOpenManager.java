@@ -93,6 +93,7 @@ public class AppOpenManager implements Application.ActivityLifecycleCallbacks, D
     }
 
     public void init(Activity activity, List<String> listIdOpenResume) {
+        Log.d(TAG, "init: "+listIdOpenResume.size());
         this.currentActivity = activity;
         this.listIdOpenResumeAd.clear();
         this.listIdOpenResumeAd.addAll(listIdOpenResume);
@@ -121,6 +122,10 @@ public class AppOpenManager implements Application.ActivityLifecycleCallbacks, D
     }
 
     public void setApplication(Application application) {
+        if (this.application == application) return;
+        if (this.application != null) {
+            this.application.unregisterActivityLifecycleCallbacks(this);
+        }
         this.application = application;
         this.application.registerActivityLifecycleCallbacks(this);
     }
@@ -384,6 +389,7 @@ public class AppOpenManager implements Application.ActivityLifecycleCallbacks, D
         }
         isLoadingAd = true;
 
+        Log.d(TAG, "Start load");
         //log event can request ads
         EventTrackingHelper.logEvent(activity, remoteKey + "_true");
         //end log event can request ads
@@ -549,6 +555,14 @@ public class AppOpenManager implements Application.ActivityLifecycleCallbacks, D
         }
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (appOpenAd == null) {
+                Log.d(TAG, "The app open ad became null before show.");
+                if (loadingAdsResumeDialog != null && loadingAdsResumeDialog.isShowing()) {
+                    loadingAdsResumeDialog.dismiss();
+                }
+                loadAd(activity, listIdOpenResume, remoteKey);
+                return;
+            }
             final AppOpenAd adForRevenue = appOpenAd;
             appOpenAd.setAdEventCallback(NextGenAds.onMain(new AppOpenAdEventCallback() {
                 @Override
@@ -776,6 +790,12 @@ public class AppOpenManager implements Application.ActivityLifecycleCallbacks, D
             }));
             isShowingAd = true;
             ad.show(activity);
+        } else {
+            Log.d(TAG, "APP Open Preload: no preloaded ad available -> load and show normal");
+            if (loadingAdsResumeDialog != null && loadingAdsResumeDialog.isShowing()) {
+                loadingAdsResumeDialog.dismiss();
+            }
+            loadAndShowResumeAds(activity, listIdOpenResume, appOpenCallback, remoteKey);
         }
 
     }
@@ -1531,7 +1551,9 @@ public class AppOpenManager implements Application.ActivityLifecycleCallbacks, D
     public void onStart(@NonNull LifecycleOwner owner) {
         DefaultLifecycleObserver.super.onStart(owner);
         isAppInBackground = false;
-        if (AdmobAdsConfig.getInstance().isPreloadResumeAds()) {
+        // Only use the NextGen AppOpenAdPreloader when the app enabled ad preloading.
+        // Otherwise the preloader is never started and pollAppOpen() always returns null -> no resume ad.
+        if (AdmobAdsConfig.getInstance().isUseAdPreloading()) {
             if (Admob.getInstance().getIsInitAdmobDone()) {
                 Log.d(TAG, "APP Open Preload: initAdmob Done have data preload -> show ads preload");
                 showAdPreload(currentActivity, listIdOpenResumeAd, null, remoteKey);
